@@ -1,6 +1,6 @@
 name: fluid_wave
 description: "A premium Flutter package for creating smooth fluid reveal transitions and radial warp distortions using Shaders."
-version: 1.0.0
+version: 1.0.1
 homepage: "https://github.com/haivc2002/fluid_wave"
 repository: "https://github.com/haivc2002/fluid_wave"
 issue_tracker: "https://github.com/haivc2002/fluid_wave/issues"

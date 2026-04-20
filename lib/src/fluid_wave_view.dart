@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'fluid_wave_controller.dart';
@@ -51,7 +54,24 @@ class _FluidWaveViewState extends State<FluidWaveView> {
   @override
   void initState() {
     super.initState();
+    _checkImpellerStatus();
     widget.controller.bindBoundary(_repaintKey);
+  }
+
+  void _checkImpellerStatus() {
+    /// fluid_wave is currently optimized for the Skia renderer on Android.
+    /// Impeller (default on Android 10+ with Vulkan) can lead to unexpected
+    /// behavior with the specific shader effects used in this library.
+    if (Platform.isAndroid && ui.ImageFilter.isShaderFilterSupported) {
+      throw Exception(
+        '[fluid_wave] Impeller rendering is currently enabled on Android. '
+        'This engine is not yet fully compatible with fluid_wave transitions. '
+        'Please disable it in your AndroidManifest.xml within the <application> tag:\n\n'
+        '<meta-data\n'
+        '    android:name="io.flutter.embedding.android.EnableImpeller"\n'
+        '    android:value="false" />'
+      );
+    }
   }
 
   @override

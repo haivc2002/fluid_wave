@@ -2,6 +2,14 @@
 
 `fluid_wave` is a powerful Flutter package designed to create ultra-smooth "fluid reveal" transitions and radial warp distortions. By leveraging the power of **Shaders**, this package brings a premium, modern, and vivid UI experience to your applications.
 
+> Important Note: Since `fluid_wave` transitions work by
+> capturing a snapshot of the target UI state, 
+> it is recommended to minimize or disable internal 
+> transition durations (e.g., in AnimatedContainer) 
+> for widgets inside FluidWaveView. The fluid reveal 
+> effect itself should be the primary animation to 
+> ensure perfect synchronization.
+
 ## 🚀 Key Features
 
 *   **Radial Warp Effect**: Mimics the experience of looking through a liquid lens while transitioning between views.
@@ -29,16 +37,23 @@ Add this to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  fluid_wave: ^1.0.0
+  fluid_wave: ^1.0.1
 ```
 
 ### Android Configuration
 To ensure correct performance on Android devices, it is recommended to disable `EnableImpeller` in your `AndroidManifest.xml`:
 
 ```xml
-<meta-data
-    android:name="io.flutter.embedding.android.EnableImpeller"
-    android:value="false" />
+<application
+    android:label="untitled"
+    android:name="${applicationName}"
+    android:icon="@mipmap/ic_launcher">
+    
+    <meta-data
+        android:name="io.flutter.embedding.android.EnableImpeller"
+        android:value="false" /> // 👈 DisEnable Impeller
+    ...
+</application>
 ```
 
 ## 🛠 Usage

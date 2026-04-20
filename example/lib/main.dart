@@ -1,3 +1,4 @@
+import 'package:fluid_wave/fluid_wave.dart';
 import 'package:flutter/material.dart';
 
 void main() {
