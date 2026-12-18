@@ -1,156 +1,113 @@
 # fluid_wave 🌊
 
-`fluid_wave` is a powerful Flutter package designed to create ultra-smooth "fluid reveal" transitions and radial warp distortions. By leveraging the power of **Shaders**, this package brings a premium, modern, and vivid UI experience to your applications.
+Fluid reveal transitions with radial distortion, soft edges and touch-based origins.
 
-> Important Note: Since `fluid_wave` transitions work by
-> capturing a snapshot of the target UI state, 
-> it is recommended to minimize or disable internal 
-> transition durations (e.g., in AnimatedContainer) 
-> for widgets inside FluidWaveView. The fluid reveal 
-> effect itself should be the primary animation to 
-> ensure perfect synchronization.
+## Features
 
-## 🚀 Key Features
+- Keep animations running in both views during transitions.
+- Choose a radial reveal or a soft boundary with effects on both sides.
+- Start from an alignment or the touch position.
+- Control duration, strength and animation curve from the widget.
+- Adapt the reveal radius to the view size and origin.
+- Support Impeller without disabling it on Android.
 
-*   **Radial Warp Effect**: Mimics the experience of looking through a liquid lens while transitioning between views.
-*   **Smooth Transitions**: Uses `CustomPaint` and `Shader` to optimize rendering performance.
-*   **Flexible Customization**:
-    *   Change the wave origin point (`topLeft`, `center`, `bottomRight`, etc.).
-    *   Adjust distortion strength (`warpStrength`).
-    *   Customize animation `Duration` and `Curve`.
-*   **Easy Integration**: Simple wrapper with `FluidWaveView` and control via `FluidWaveController`.
-
-## 📸 Demo
+## Demo
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/haivc2002/fluid_wave/main/demo/demo.gif"
-       width="300"
-       style="border-radius:12px;" />
-  <br><b>Auto-loop demo animation</b>
+  <img src="https://raw.githubusercontent.com/haivc2002/fluid_wave/main/demo/demo.gif" width="300" />
 </p>
 
-*Illustration of the fluid wave effect revealing a Settings interface.*
+## Installation
 
-## 📦 Installation
-
-Add this to your `pubspec.yaml`:
+Requires Flutter 3.47.1 or newer.
 
 ```yaml
 dependencies:
-  fluid_wave: ^1.0.1
+  fluid_wave: ^2.0.0
 ```
 
-### Android Configuration
-To ensure correct performance on Android devices, it is recommended to disable `EnableImpeller` in your `AndroidManifest.xml`:
+Keep Impeller enabled. No Android manifest changes are needed.
 
-```xml
-<application
-    android:label="untitled"
-    android:name="${applicationName}"
-    android:icon="@mipmap/ic_launcher">
-    
-    <meta-data
-        android:name="io.flutter.embedding.android.EnableImpeller"
-        android:value="false" /> // 👈 DisEnable Impeller
-    ...
-</application>
-```
-
-## 🛠 Usage
-
-### 1. Initialize the Controller
+## Usage
 
 ```dart
-final controller = FluidWaveController(
-  align: Alignment.center,
-  duration: const Duration(milliseconds: 1000),
-  curve: Curves.easeInOutQuart,
-  warpStrength: 0.6, // Supports negative values for inverted warp
-);
-```
+import 'package:flutter/material.dart';
+import 'package:fluid_wave/fluid_wave.dart';
 
-### 2. Wrap your Widget
-
-Wrap the widget you want to apply the effect to:
-
-```dart
-FluidWaveView(
-  controller: controller,
-  child: MyCurrentPage(),
-)
-```
-
-### 3. Trigger the Effect
-
-When you want to transition to a new view state:
-
-```dart
-controller.forward(() {
-  setState(() {
-    // Update your application state here
-    // e.g., Change page, toggle Theme, etc.
-    isFirstImage = !isFirstImage;
-  });
-});
-```
-
-### 4. Full Example
-
-```dart
-class Example extends StatefulWidget {
-  const Example({super.key});
+class WaveExample extends StatefulWidget {
+  const WaveExample({super.key});
 
   @override
-  State<Example> createState() => _ExampleState();
+  State<WaveExample> createState() => _WaveExampleState();
 }
 
-class _ExampleState extends State<Example> {
-  bool isFirstImage = true;
-  late FluidWaveController controller;
+class _WaveExampleState extends State<WaveExample> {
+  final controller = FluidWaveController();
+  bool dark = false;
 
   @override
-  void initState() {
-    controller = FluidWaveController();
-    super.initState();
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: FluidWaveView(
         controller: controller,
-        child: isFirstImage 
-          ? Image.network("url1")
-          : Image.network("url2")
+        type: FluidWaveType.softEdge,
+        align: FluidWaveAlign.touch,
+        duration: const Duration(seconds: 1),
+        curve: Curves.linear,
+        warpStrength: 0.6,
+        edgeWidth: 64,
+        child: ColoredBox(
+          color: dark ? Colors.black : Colors.white,
+          child: Center(
+            child: Text(
+              dark ? 'Dark view' : 'Light view',
+              style: TextStyle(color: dark ? Colors.white : Colors.black),
+            ),
+          ),
+        ),
       ),
-      floatingActionButton: ElevatedButton(
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
-          controller.forward(() {
-            setState(() {
-              isFirstImage = !isFirstImage;
-            });
-          });
-        }, 
-        child: Icon(Icons.change_circle),
+          controller.forward(() => setState(() => dark = !dark));
+        },
+        child: const Icon(Icons.change_circle),
       ),
     );
   }
 }
 ```
 
-## 🧹 Resource Cleanup
+Call `forward` with a synchronous state update. No child keys are required.
 
-Don't forget to dispose of the controller to prevent memory leaks:
+## Options
 
-```dart
-@override
-void dispose() {
-  controller.dispose();
-  super.dispose();
-}
-```
+| Property | Description | Default |
+| --- | --- | --- |
+| `type` | `radial` affects the incoming view. `softEdge` blends the boundary and applies effects to both sides. | `FluidWaveType.radial` |
+| `align` | A Flutter `Alignment` or `FluidWaveAlign.touch`. | `Alignment.center` |
+| `duration` | Time for the wave to reach the farthest corner of the view. | 800 ms |
+| `curve` | Animation timing. Use `Curves.linear` for constant radial speed. | `Curves.ease` |
+| `warpStrength` | Distortion strength. Negative values reverse the distortion. | `0.6` |
+| `edgeWidth` | Affected distance on each side of the soft boundary, in logical pixels. | `64` |
 
-## 📜 License
+For touch origins, call `forward` directly from `onTap` or `onPressed`.
+Without an active touch, the origin falls back to the center. Touches outside
+the view are clamped to its bounds.
 
-This project is licensed under the MIT License.
-# fluid_wave
+Both views stay active until the reveal completes. The incoming view gets its
+own State, including when both children have the same widget type. Give the
+two views separate GlobalKeys and controllers for resources that cannot be shared.
+Place view-specific themes inside the child.
+
+The `softEdge` type processes both views and can cost more to render than `radial`.
+Curves that reach 1 early can cover the view before the duration ends.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

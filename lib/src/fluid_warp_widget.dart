@@ -1,12 +1,13 @@
 import 'dart:ui' as ui;
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_shaders/flutter_shaders.dart';
 
 /// A widget that applies a real-time radial warp distortion to its [child].
 ///
-/// Unlike a static snapshot approach, this uses [AnimatedSampler] which
-/// re-captures the child widget **every frame**. This allows live animations
-/// (e.g. progress indicators) to be distorted in real-time.
+/// Uses native shader image filters on Impeller, retaining live child content
+/// without per-frame image captures. Other renderers use [AnimatedSampler].
 ///
 /// Think of it as placing a distortion lens over a live widget — the widget
 /// underneath keeps running, and you see it through the warped lens.
@@ -19,7 +20,7 @@ import 'package:flutter_shaders/flutter_shaders.dart';
 ///   child: MyAnimatedWidget(),
 /// )
 /// ```
-class FluidWarpWidget extends StatelessWidget {
+class FluidWarpWidget extends StatefulWidget {
   /// The widget to be distorted.
   final Widget child;
 
@@ -34,6 +35,8 @@ class FluidWarpWidget extends StatelessWidget {
 
   /// When false, the child is rendered normally without distortion.
   final bool enabled;
+  final double band;
+  final bool outgoing;
 
   /// Creates a [FluidWarpWidget].
   const FluidWarpWidget({
@@ -43,42 +46,118 @@ class FluidWarpWidget extends StatelessWidget {
     this.strength = 0.15,
     this.radius = 0.5,
     this.enabled = true,
+    this.band = 0,
+    this.outgoing = false,
   });
 
-  /// Maps [Alignment] to normalized coordinates (0.0 to 1.0).
-  Offset _getNormalizedCenter() {
-    return Offset(
-      (align.x + 1.0) / 2.0,
-      (align.y + 1.0) / 2.0,
-    );
+  @override
+  State<FluidWarpWidget> createState() => _FluidWarpWidgetState();
+}
+
+class _FluidWarpWidgetState extends State<FluidWarpWidget> {
+  static ui.FragmentProgram? _program;
+  static Future<void>? _loading;
+  static ui.Image? _sampler;
+  ui.FragmentShader? _shader;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ui.ImageFilter.isShaderFilterSupported) {
+      if (_program != null) {
+        _createShader();
+      } else {
+        unawaited(_load());
+      }
+    }
+  }
+
+  static Future<void> _loadProgram() async {
+    if (_sampler == null) {
+      final ready = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+        Uint8List(4),
+        1,
+        1,
+        ui.PixelFormat.rgba8888,
+        ready.complete,
+      );
+      _sampler = await ready.future;
+    }
+    try {
+      _program = await ui.FragmentProgram.fromAsset(
+        'packages/fluid_wave/shaders/radial_warp.frag',
+      );
+    } on Exception {
+      _program = await ui.FragmentProgram.fromAsset('shaders/radial_warp.frag');
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      await (_loading ??= _loadProgram());
+      if (mounted) setState(_createShader);
+    } catch (error, stack) {
+      _loading = null;
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'fluid_wave shader',
+        ),
+      );
+    }
+  }
+
+  void _createShader() {
+    _shader = _program!.fragmentShader()
+      ..setImageSampler(0, _sampler!, filterQuality: ui.FilterQuality.low);
+  }
+
+  @override
+  void dispose() {
+    _shader?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled ||
+        (widget.strength == 0 && !widget.outgoing) ||
+        widget.radius <= 0) {
+      return widget.child;
+    }
+    if (ui.ImageFilter.isShaderFilterSupported) {
+      final shader = _shader;
+      if (shader == null) return widget.child;
+      shader
+        ..setFloat(2, widget.strength)
+        ..setFloat(3, widget.radius)
+        ..setFloat(4, (widget.align.x + 1) / 2)
+        ..setFloat(5, (widget.align.y + 1) / 2)
+        ..setFloat(6, widget.band)
+        ..setFloat(7, widget.outgoing ? 1 : 0);
+      return ImageFiltered(
+        imageFilter: ui.ImageFilter.shader(shader),
+        child: widget.child,
+      );
+    }
     return ShaderBuilder(
-      (context, shader, _) {
-        return AnimatedSampler(
-          (ui.Image image, Size size, Canvas canvas) {
-            shader.setFloat(0, size.width);
-            shader.setFloat(1, size.height);
-            shader.setImageSampler(0, image);
-            shader.setFloat(2, strength);
-            shader.setFloat(3, radius);
-
-            final center = _getNormalizedCenter();
-            shader.setFloat(4, center.dx);
-            shader.setFloat(5, center.dy);
-
-            canvas.drawRect(
-              Offset.zero & size,
-              Paint()..shader = shader,
-            );
-          },
-          enabled: enabled,
-          child: child,
-        );
-      },
-      assetKey: "packages/fluid_wave/shaders/radial_warp.frag",
+      (context, shader, _) =>
+          AnimatedSampler((ui.Image image, Size size, Canvas canvas) {
+            shader
+              ..setFloat(0, size.width)
+              ..setFloat(1, size.height)
+              ..setImageSampler(0, image)
+              ..setFloat(2, widget.strength)
+              ..setFloat(3, widget.radius)
+              ..setFloat(4, (widget.align.x + 1) / 2)
+              ..setFloat(5, (widget.align.y + 1) / 2)
+              ..setFloat(6, widget.band)
+              ..setFloat(7, widget.outgoing ? 1 : 0);
+            canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+          }, child: widget.child),
+      assetKey: 'packages/fluid_wave/shaders/radial_warp.frag',
     );
   }
 }
